@@ -59,6 +59,8 @@ const state = {
   particles: [],
   floaters: [],
   shake: 0, flash: 0, invulnUntil: 0,
+  flareUntil: 0, flareReadyAt: 0, flaresUsed: 0,
+  combo: 0, comboUntil: 0, bestCombo: 0,
   result: null,
   keysDown: new Set(),
   lastHollowWarn: 0,
@@ -67,6 +69,8 @@ const state = {
     const locked = this.maze.doors.filter((d) => !d.open);
     const held = locked.filter((d) => this.keysHeld.has(d.color));
     if (this.oil < 18) return 'Your light is dying. Reach a brazier before the Hollows quicken.';
+    if (this.chasers.some((c) => Math.hypot(c.x - this.player.x, c.y - this.player.y) < 4.5) && this.oil >= 14)
+      return 'Hollow close! Press F: FLARE burns 14 oil and drives it back.';
     if (held.length) return 'You carry a key. Find its matching locked door on the way to the exit.';
     if (locked.length) return `Find the ${['brass', 'verdigris', 'rose', 'frost'][locked[0].color]} key in a dead end, then open its door.`;
     if (this.mode === 'endless') return `Reach the exit to descend to depth ${this.depth + 1}. The maze grows; the oil does not.`;
@@ -166,7 +170,7 @@ function startRun(mode, levelIndex = state.selectedLevel, depth = 1, keepGhost =
     tx: maze.start.x, ty: maze.start.y, facing: 1, path: [], speed: 5.4 };
   state.chasers = maze.chaserSpawns.map((s, i) => ({
     x: s.x, y: s.y, cx: s.x, cy: s.y, tx: s.x, ty: s.y,
-    path: [], repath: i * 0.23, alert: 0, speed: 2.35 + levelDef.world * 0.14 + (mode === 'endless' ? depth * 0.08 : 0),
+    path: [], repath: i * 0.23, alert: 0, stunUntil: 0, speed: 2.35 + levelDef.world * 0.14 + (mode === 'endless' ? depth * 0.08 : 0),
   }));
   state.explored = new Set();
   state.trail = [{ x: maze.start.x, y: maze.start.y }];
@@ -184,6 +188,8 @@ function startRun(mode, levelIndex = state.selectedLevel, depth = 1, keepGhost =
   state.particles = [];
   state.floaters = [];
   state.shake = 0; state.flash = 0; state.invulnUntil = 0;
+  state.flareUntil = 0; state.flareReadyAt = 0; state.flaresUsed = 0;
+  state.combo = 0; state.comboUntil = 0; state.bestCombo = 0;
   state.result = null;
   state._lastArrive = { x: maze.start.x, y: maze.start.y };
   state.screen = 'playing';
@@ -196,13 +202,43 @@ function lightRadiusCells() {
   return 2.1 + (state.oil / 100) * 4.6;
 }
 
-function revealAround(cx, cy) {
-  const r = Math.ceil(lightRadiusCells());
+function revealAround(cx, cy, bonus = 0) {
+  const radius = lightRadiusCells() + bonus;
+  const r = Math.ceil(radius);
   for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
     if (x < 0 || y < 0 || x >= state.maze.w || y >= state.maze.h) continue;
     const d = Math.hypot(x - cx, y - cy);
-    if (d <= lightRadiusCells() + 0.4) state.explored.add(`${x},${y}`);
+    if (d <= radius + 0.4) state.explored.add(`${x},${y}`);
   }
+}
+
+// FLARE: spend oil to throw the lantern wide open for a heartbeat. The
+// burst of light remembers every corridor it touches and drives nearby
+// Hollows back, stunned — light as a weapon, paid for in oil.
+function useFlare() {
+  if (state.screen !== 'playing') return;
+  if (state.t < state.flareReadyAt) { say('The lantern is still gathering itself…'); return; }
+  if (state.oil < 14) { say('Not enough oil to flare. Find a brazier first.'); sfx.denied(); return; }
+  state.oil = Math.max(0, state.oil - 14);
+  state.flareUntil = state.t + 1.15;
+  state.flareReadyAt = state.t + 6;
+  state.flaresUsed += 1;
+  const p = state.player;
+  revealAround(p.cx, p.cy, 4.2);
+  let driven = 0;
+  for (const chaser of state.chasers) {
+    if (Math.hypot(chaser.x - p.x, chaser.y - p.y) <= 5.5) {
+      chaser.stunUntil = state.t + 2.6;
+      chaser.alert = 1.4;
+      chaser.path = [];
+      driven += 1;
+      burst(Math.round(chaser.x), Math.round(chaser.y), '#ffe9a8', 18, 120);
+    }
+  }
+  burst(p.cx, p.cy, '#ffd34d', 42, 190);
+  floater(p.cx, p.cy, driven ? `FLARE! ${driven} HOLLOW${driven === 1 ? '' : 'S'} DRIVEN BACK` : 'FLARE!', '#ffe9a8');
+  say(driven ? 'The flare drives the Hollows back — run while they reel!' : 'Flare! The dark remembers every corridor the light touched.');
+  sfx.flare();
 }
 
 function tryStep(dx, dy) {
@@ -251,12 +287,17 @@ function arriveAtCell(cx, cy) {
     if (!shard.taken && shard.x === cx && shard.y === cy) {
       shard.taken = true;
       state.shardsGot += 1;
-      state.score += 100;
+      // ember chain: shards gathered in quick succession pay ever more
+      state.combo = state.t < state.comboUntil ? state.combo + 1 : 1;
+      state.comboUntil = state.t + 7;
+      state.bestCombo = Math.max(state.bestCombo, state.combo);
+      const shardScore = 100 + (state.combo - 1) * 50;
+      state.score += shardScore;
       state.save.totals.shards += 1;
       if (state.save.totals.shards >= 50) unlock('shard-hoard');
       persist();
       burst(cx, cy, state.world.glow, 14, 80);
-      floater(cx, cy, '+100');
+      floater(cx, cy, state.combo > 1 ? `+${shardScore}  EMBER CHAIN x${state.combo}` : '+100');
       sfx.shard();
     }
   }
@@ -442,6 +483,7 @@ function update(dt) {
     return;
   }
   for (const trap of state.maze.traps) trap.sprung = Math.max(0, trap.sprung - dt);
+  if (state.combo && state.t >= state.comboUntil) state.combo = 0;
 
   const p = state.player;
   const arrived = moveEntity(p, dt, p.speed);
@@ -470,6 +512,7 @@ function update(dt) {
   const darkBoost = state.oil < 22 ? 1.45 : state.oil < 45 ? 1.18 : 1;
   for (const chaser of state.chasers) {
     chaser.alert = Math.max(0, chaser.alert - dt);
+    if (state.t < chaser.stunUntil) continue; // reeling from a flare
     chaser.repath -= dt;
     if (chaser.cx === chaser.tx && chaser.cy === chaser.ty) {
       if (!chaser.path.length || chaser.repath <= 0) {
@@ -510,6 +553,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
   if (e.code === 'KeyH') useHint();
+  if (e.code === 'KeyF') useFlare();
   if (e.code === 'KeyM') { setMuted(!isMuted()); say(isMuted() ? 'Sound off.' : 'Sound on.'); }
   if (e.code === 'KeyR' && (state.screen === 'playing' || state.screen === 'complete')) {
     startRun(state.mode, state.levelIndex, state.depth, true);
@@ -522,6 +566,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Enter' || e.code === 'Space') {
     if (state.screen === 'map') startRun('campaign', state.selectedLevel);
+    else if (e.code === 'Space' && state.screen === 'playing') useFlare();
     e.preventDefault();
   }
 });
@@ -607,6 +652,7 @@ function handleButton(id) {
     case 'daily': startRun('daily'); break;
     case 'endless': startRun('endless', 0, 1); break;
     case 'hint': useHint(); break;
+    case 'flare': useFlare(); break;
     case 'pause': if (state.screen === 'playing') state.screen = 'paused'; break;
     case 'resume': state.screen = 'playing'; break;
     case 'restart': startRun(state.mode, state.levelIndex, state.depth, true); break;
@@ -704,7 +750,12 @@ function poseMidRun(fraction, oil, hearts) {
     chaser.y = chaser.cy = chaser.ty = ahead.y;
     state.explored.add(`${ahead.x},${ahead.y}`);
   }
-  state.message = { str: 'A Hollow is hunting your light — the brazier is close.', until: 9999 };
+  state.combo = 4;
+  state.bestCombo = 4;
+  state.comboUntil = 9999;
+  state.flaresUsed = 1;
+  state.flareUntil = 9999;
+  state.message = { str: 'FLARE! The Hollows reel — follow the EXIT beacon.', until: 9999 };
   state.t = 2.7;
   state.screen = 'playing';
 }
@@ -733,4 +784,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // exposed for local play-testing in the console
-window.__lantern = { state, startRun, useHint, formatTime };
+window.__lantern = { state, startRun, useHint, useFlare, formatTime };
