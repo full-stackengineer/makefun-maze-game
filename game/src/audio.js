@@ -68,6 +68,7 @@ export const sfx = {
   hurt() { tone(330, 0.35, 'sawtooth', 0.12, 82); noise(0.25, 0.1, 700); },
   hollow() { tone(196, 0.7, 'sine', 0.05, 185); tone(207, 0.7, 'sine', 0.04, 196, 0.05); },
   hint() { tone(1046, 0.25, 'sine', 0.07, 1568); },
+  flare() { noise(0.55, 0.13, 3200); tone(1568, 0.5, 'triangle', 0.1, 392); tone(2093, 0.35, 'sine', 0.07, 1046, 0.05); },
   denied() { tone(160, 0.15, 'square', 0.06, 130); },
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.42, 'triangle', 0.11, null, i * 0.13)); },
   lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.5, 'triangle', 0.1, null, i * 0.18)); },
