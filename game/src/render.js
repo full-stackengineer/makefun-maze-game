@@ -100,8 +100,13 @@ function tileExplored(state, tx, ty) {
 
 function drawWallBlock(ctx, world, sx, sy, size, seed) {
   const lift = size * 0.34;
-  // front face
+  // cast shadow onto the corridor below, so walls stand up off the floor
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(sx + 3, sy + size - 3, size, 7);
+  // front face, kept much darker than the top so blocks read as solid
   ctx.fillStyle = world.wallFace;
+  ctx.fillRect(sx, sy + lift, size, size - lift + 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
   ctx.fillRect(sx, sy + lift, size, size - lift + 2);
   // top face
   ctx.fillStyle = world.wallTop;
@@ -112,10 +117,17 @@ function drawWallBlock(ctx, world, sx, sy, size, seed) {
   ctx.lineTo(sx + size, sy + lift);
   ctx.closePath();
   ctx.fill();
-  // lit rim
+  // sunlit bevel strip along the top edge
   ctx.strokeStyle = world.wallEdge;
-  ctx.globalAlpha = 0.55;
-  ctx.lineWidth = 1.4;
+  ctx.globalAlpha = 0.9;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(sx + lift * 0.55, sy + 1);
+  ctx.lineTo(sx + size + lift * 0.55, sy + 1);
+  ctx.stroke();
+  // lit rim
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(sx, sy + lift);
   ctx.lineTo(sx + size, sy + lift);
@@ -187,6 +199,7 @@ function drawBearer(ctx, x, y, t, facing, world) {
   const bob = Math.sin(t * 9) * 1.6;
   ctx.save();
   ctx.translate(x, y + bob);
+  ctx.scale(1.38, 1.38);
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.beginPath(); ctx.ellipse(0, 15 - bob, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
   // cloak
@@ -228,10 +241,17 @@ function drawBearer(ctx, x, y, t, facing, world) {
   ctx.restore();
 }
 
-function drawHollow(ctx, x, y, t, seed) {
+function drawHollow(ctx, x, y, t, seed, stunned = false) {
   const sway = Math.sin(t * 2.6 + seed) * 3;
   ctx.save();
   ctx.translate(x + sway, y + Math.sin(t * 3.4 + seed) * 2.5);
+  // cold aura: a Hollow is visible as a wrongness in the light
+  const aura = ctx.createRadialGradient(0, -4, 4, 0, -4, 46);
+  aura.addColorStop(0, stunned ? 'rgba(255,233,168,0.40)' : 'rgba(150,90,255,0.34)');
+  aura.addColorStop(1, 'rgba(150,90,255,0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath(); ctx.arc(0, -4, 46, 0, Math.PI * 2); ctx.fill();
+  ctx.scale(1.42, 1.42);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath(); ctx.ellipse(-sway, 17, 12, 4.5, 0, 0, Math.PI * 2); ctx.fill();
   const body = ctx.createLinearGradient(0, -20, 0, 18);
@@ -253,6 +273,10 @@ function drawHollow(ctx, x, y, t, seed) {
   ctx.beginPath(); ctx.ellipse(-2.8, -14.5, 1.9, 3.1, 0.25, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.ellipse(2.8, -14.5, 1.9, 3.1, -0.25, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.ellipse(0, -7.5, 1.7, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+  // burning eyes inside the mask
+  ctx.fillStyle = stunned ? '#ffe9a8' : '#ff3b57';
+  ctx.beginPath(); ctx.arc(-2.8, -14.5, 1.15, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(2.8, -14.5, 1.15, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -317,10 +341,17 @@ function drawMazeView(ctx, state) {
     const checker = ((tx >> 1) + (ty >> 1)) % 2 === 0;
     ctx.fillStyle = checker ? world.floorA : world.floorB;
     ctx.fillRect(sx, sy, TILE, TILE);
-    // worn lighter path down the middle of every corridor, so routes read
-    // instantly against the darker wall blocks
-    ctx.fillStyle = 'rgba(255,240,210,0.13)';
-    rr(ctx, sx + 3, sy + 3, TILE - 6, TILE - 6, 7);
+    ctx.fillStyle = 'rgba(4,2,10,0.42)';
+    ctx.fillRect(sx, sy, TILE, TILE);
+    // a warm worn path down the middle of every corridor: routes glow
+    // amber against the dark floor and the saturated wall tops
+    const pathGlow = ctx.createRadialGradient(sx + TILE / 2, sy + TILE / 2, 2, sx + TILE / 2, sy + TILE / 2, TILE * 0.72);
+    pathGlow.addColorStop(0, 'rgba(255,205,130,0.08)');
+    pathGlow.addColorStop(1, 'rgba(255,205,130,0)');
+    ctx.fillStyle = pathGlow;
+    ctx.fillRect(sx - 4, sy - 4, TILE + 8, TILE + 8);
+    ctx.fillStyle = 'rgba(255,226,170,0.15)';
+    rr(ctx, sx + 3, sy + 3, TILE - 6, TILE - 6, 9);
     ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.22)';
     ctx.lineWidth = 1;
@@ -333,10 +364,11 @@ function drawMazeView(ctx, state) {
 
   // trail of where the lantern has been
   if (state.trail.length > 1) {
-    ctx.strokeStyle = world.glow;
-    ctx.globalAlpha = 0.28;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([2, 7]);
+    ctx.strokeStyle = '#ffd34d';
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([1, 11]);
     ctx.beginPath();
     state.trail.forEach((c, i) => {
       const [sx, sy] = cellToScreen(c.x, c.y);
@@ -411,9 +443,10 @@ function drawMazeView(ctx, state) {
       ctx.fillStyle = glow;
       ctx.beginPath(); ctx.arc(sx, sy - 4, 52, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff8a3d';
-      ctx.beginPath(); ctx.ellipse(sx, sy - 5, 9 * f, 14 * f, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sx, sy - 8, 13 * f, 20 * f, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffe9a8';
-      ctx.beginPath(); ctx.ellipse(sx, sy - 3, 4.6 * f, 8 * f, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sx, sy - 5, 6.5 * f, 11 * f, 0, 0, Math.PI * 2); ctx.fill();
+      text(ctx, 'OIL', sx, sy + 26, 11, '#ffb347', 'center', 900, 2);
     }
   }
 
@@ -427,11 +460,11 @@ function drawMazeView(ctx, state) {
     ctx.rotate(Math.sin(t * 2 + shard.x) * 0.25);
     ctx.fillStyle = world.glow;
     ctx.beginPath();
-    ctx.moveTo(0, -10); ctx.lineTo(6, 0); ctx.lineTo(0, 11); ctx.lineTo(-6, 0);
+    ctx.moveTo(0, -15); ctx.lineTo(9, 0); ctx.lineTo(0, 16); ctx.lineTo(-9, 0);
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.beginPath();
-    ctx.moveTo(0, -10); ctx.lineTo(3, 0); ctx.lineTo(0, 5); ctx.lineTo(-3, 0);
+    ctx.moveTo(0, -15); ctx.lineTo(4.5, 0); ctx.lineTo(0, 7); ctx.lineTo(-4.5, 0);
     ctx.closePath(); ctx.fill();
     ctx.restore();
   }
@@ -446,7 +479,7 @@ function drawMazeView(ctx, state) {
     glow.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = glow;
     ctx.beginPath(); ctx.arc(sx, sy + bob, 34, 0, Math.PI * 2); ctx.fill();
-    drawKeyIcon(ctx, sx - 3, sy + bob, KEY_COLORS[key.color % KEY_COLORS.length], 1.35);
+    drawKeyIcon(ctx, sx - 4, sy + bob, KEY_COLORS[key.color % KEY_COLORS.length], 1.9);
   }
 
   // exit arch
@@ -467,7 +500,27 @@ function drawMazeView(ctx, state) {
     doorGlow.addColorStop(1, '#ffb347');
     ctx.fillStyle = doorGlow;
     rr(ctx, sx - 11, sy - 24, 22, 44, 9); ctx.fill();
-    text(ctx, 'EXIT', sx, sy - 44, 15, '#ffe9bd', 'center', 900, 3);
+    // a beacon beam so the way out reads from across the maze
+    const beam = ctx.createLinearGradient(0, sy - 190, 0, sy);
+    beam.addColorStop(0, 'rgba(255,240,190,0)');
+    beam.addColorStop(1, `rgba(255,240,190,${0.34 * pulse})`);
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(sx - 7, sy - 30); ctx.lineTo(sx + 7, sy - 30);
+    ctx.lineTo(sx + 26, sy - 190); ctx.lineTo(sx - 26, sy - 190);
+    ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 2; i++) {
+      ctx.strokeStyle = '#ffe9a8';
+      ctx.globalAlpha = 0.75 - i * 0.3;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 22, (30 + i * 15) * pulse, (11 + i * 5) * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    rr(ctx, sx - 34, sy - 62, 68, 24, 12);
+    ctx.fillStyle = '#f0b45a'; ctx.fill();
+    text(ctx, 'EXIT', sx, sy - 49, 16, '#2a1a08', 'center', 900, 3);
   }
 
   // walls (drawn after floors so blocks overlap corridors to the north)
@@ -492,19 +545,25 @@ function drawMazeView(ctx, state) {
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
     const vertical = door.ax !== door.bx;
     const color = KEY_COLORS[door.color % KEY_COLORS.length];
+    const doorGlow2 = ctx.createRadialGradient(mx, my, 2, mx, my, 52);
+    doorGlow2.addColorStop(0, 'rgba(255,255,255,0.28)');
+    doorGlow2.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = doorGlow2;
+    ctx.beginPath(); ctx.arc(mx, my, 52, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#241a10';
-    if (vertical) rr(ctx, mx - 7, my - 26, 14, 52, 3); else rr(ctx, mx - 26, my - 7, 52, 14, 3);
+    if (vertical) rr(ctx, mx - 11, my - 34, 22, 68, 4); else rr(ctx, mx - 34, my - 11, 68, 22, 4);
     ctx.fill();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.4;
-    if (vertical) rr(ctx, mx - 7, my - 26, 14, 52, 3); else rr(ctx, mx - 26, my - 7, 52, 14, 3);
+    ctx.lineWidth = 3.4;
+    if (vertical) rr(ctx, mx - 11, my - 34, 22, 68, 4); else rr(ctx, mx - 34, my - 11, 68, 22, 4);
     ctx.stroke();
+    text(ctx, 'LOCKED', mx, my - (vertical ? 46 : 24), 11, color, 'center', 900, 2);
     ctx.fillStyle = color;
     for (let i = -2; i <= 2; i++) {
       if (vertical) ctx.fillRect(mx - 2, my + i * 10 - 1.5, 4, 3);
       else ctx.fillRect(mx + i * 10 - 1.5, my - 2, 3, 4);
     }
-    ctx.beginPath(); ctx.arc(mx, my, 6.5, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(mx, my, 9, 0, Math.PI * 2);
     ctx.fillStyle = '#17110a'; ctx.fill();
     ctx.strokeStyle = color; ctx.stroke();
     ctx.fillStyle = color;
@@ -537,8 +596,12 @@ function drawMazeView(ctx, state) {
   state.chasers.forEach((chaser, i) => {
     if (!state.explored.has(`${Math.round(chaser.x)},${Math.round(chaser.y)}`)) return;
     const [sx, sy] = cellToScreen(chaser.x, chaser.y);
-    drawHollow(ctx, sx, sy, t, i * 2.1);
-    if (chaser.alert > 0) text(ctx, '!', sx, sy - 36, 22, '#ff5d73', 'center', 900);
+    const stunned = t < (chaser.stunUntil || 0);
+    drawHollow(ctx, sx, sy, t, i * 2.1, stunned);
+    rr(ctx, sx - 38, sy - 58, 76, 20, 10);
+    ctx.fillStyle = stunned ? 'rgba(240,180,90,0.95)' : 'rgba(60,8,24,0.92)'; ctx.fill();
+    text(ctx, stunned ? 'REELING!' : 'HOLLOW', sx, sy - 47, 12, stunned ? '#2a1a08' : '#ff8fa0', 'center', 900, 1);
+    if (chaser.alert > 0 && !stunned) text(ctx, '!', sx + 30, sy - 34, 26, '#ff5d73', 'center', 900);
   });
 
   // the lantern bearer
@@ -570,10 +633,52 @@ function drawMazeView(ctx, state) {
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
   // warm lantern pool
   const pool = ctx.createRadialGradient(px, py, 6, px, py, lightR * 0.72);
-  pool.addColorStop(0, 'rgba(255,190,90,0.20)');
+  pool.addColorStop(0, 'rgba(255,190,90,0.30)');
   pool.addColorStop(1, 'rgba(255,190,90,0)');
   ctx.fillStyle = pool;
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
+  // the edge of your light, drawn: inside it the map is being written
+  ctx.strokeStyle = 'rgba(255,207,125,0.5)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 9]);
+  ctx.beginPath(); ctx.arc(px, py, lightR * 0.66, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  if (t < (state.flareUntil || 0)) {
+    const fr = lightR * 0.66 + 62 + Math.sin(t * 14) * 10;
+    const flareGlow = ctx.createRadialGradient(px, py, fr * 0.55, px, py, fr);
+    flareGlow.addColorStop(0, 'rgba(255,220,150,0)');
+    flareGlow.addColorStop(0.82, 'rgba(255,220,150,0.30)');
+    flareGlow.addColorStop(1, 'rgba(255,220,150,0)');
+    ctx.fillStyle = flareGlow;
+    ctx.beginPath(); ctx.arc(px, py, fr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffe9a8';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(px, py, fr * 0.9, 0, Math.PI * 2); ctx.stroke();
+    text(ctx, 'FLARE!', px, Math.max(VIEW.y + 26, py - fr * 0.9 - 16), 22, '#ffe9a8', 'center', 900, 3);
+  }
+  // EXIT compass arrow pinned to the view edge when the arch is off-screen
+  {
+    const [ex2, ey2] = cellToScreen(maze.exit.x, maze.exit.y);
+    const inside = ex2 > VIEW.x + 60 && ex2 < VIEW.x + VIEW.w - 60 && ey2 > VIEW.y + 95 && ey2 < VIEW.y + VIEW.h - 50;
+    if (!inside) {
+      const ax = clamp(ex2, VIEW.x + 64, VIEW.x + VIEW.w - 64);
+      const ay = clamp(ey2, VIEW.y + 44, VIEW.y + VIEW.h - 44);
+      const ang = Math.atan2(ey2 - py, ex2 - px);
+      rr(ctx, ax - 52, ay - 17, 104, 34, 17);
+      ctx.fillStyle = '#f0b45a'; ctx.fill();
+      ctx.save();
+      ctx.translate(ax - 30, ay);
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#2a1a08';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(4, 0); ctx.stroke();
+      ctx.fillStyle = '#2a1a08';
+      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(1, -8.5); ctx.lineTo(1, 8.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      text(ctx, 'EXIT', ax + 14, ay + 1, 16, '#2a1a08', 'center', 900, 2);
+    }
+  }
   if (state.flash > 0) {
     ctx.fillStyle = `rgba(255,70,90,${state.flash * 0.28})`;
     ctx.fillRect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
@@ -690,11 +795,18 @@ function drawMinimap(ctx, state, x, y, w, h, opts = {}) {
   dot(maze.exit.x, maze.exit.y, '#fff6d8', 4);
   text(ctx, 'EXIT', clamp(ex, x + 24, x + w - 24), Math.max(y + 11, ey - 14), 10, '#ffe9a8', 'center', 900, 1);
 
+  for (const c of opts.hideChasers ? [] : state.chasers || []) {
+    if (!opts.revealAll && !state.explored.has(`${Math.round(c.x)},${Math.round(c.y)}`)) continue;
+    const hx = ox + (c.x + 0.5) * scale, hy = oy + (c.y + 0.5) * scale;
+    ctx.fillStyle = 'rgba(255,59,87,0.35)';
+    ctx.beginPath(); ctx.arc(hx, hy, 9, 0, Math.PI * 2); ctx.fill();
+    dot(c.x, c.y, '#ff3b57', 4.6);
+  }
   if (!opts.hidePlayer) {
     const px = ox + (state.player.x + 0.5) * scale, py = oy + (state.player.y + 0.5) * scale;
-    ctx.fillStyle = 'rgba(255,180,71,0.35)';
-    ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill();
-    dot(state.player.x, state.player.y, '#ffffff', 4.2);
+    ctx.fillStyle = 'rgba(255,180,71,0.45)';
+    ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2); ctx.fill();
+    dot(state.player.x, state.player.y, '#ffffff', 5.4);
   }
   if (opts.replayDot) dot(opts.replayDot.x, opts.replayDot.y, '#8be9ff', 5);
 }
@@ -737,15 +849,20 @@ function drawSidePanel(ctx, state) {
   });
   text(ctx, `HINTS  ${'◆'.repeat(state.hints)}${'◇'.repeat(Math.max(0, 3 - state.hints))}   (H)`,
     x, PANEL.y + 452, 15, '#8be9ff', 'left', 800, 1);
+  const flareReady = state.t >= (state.flareReadyAt || 0) && state.oil >= 14;
+  text(ctx, state.combo > 1 ? `EMBER CHAIN x${state.combo}` : 'FLARE  (F) · 14 OIL',
+    PANEL.x + PANEL.w - 20, PANEL.y + 452, 14.5,
+    state.combo > 1 ? '#ffd34d' : flareReady ? '#ffe9a8' : 'rgba(255,233,189,0.45)', 'right', 900, 1);
 
   // objective + legend
   panel(ctx, x, PANEL.y + 472, PANEL.w - 40, 76, 'rgba(255,207,125,0.08)', 'rgba(255,207,125,0.25)');
   text(ctx, 'OBJECTIVE', x + 14, PANEL.y + 490, 12, 'rgba(255,233,189,0.7)', 'left', 900, 2);
   const objective = state.objectiveText();
   wrapText(ctx, objective, x + 14, PANEL.y + 512, PANEL.w - 68, 17, 15, '#ffffff');
-  text(ctx, '◆ shard   ● brazier   ◆ key   ◎ exit', PANEL.x + PANEL.w / 2, PANEL.y + 570, 12.5, 'rgba(255,233,189,0.65)', 'center', 700);
-  button(ctx, state, 'hint', x, PANEL.y + 588, 138, 38, 'HINT  (H)');
-  button(ctx, state, 'pause', x + 150, PANEL.y + 588, 138, 38, 'PAUSE  (P)');
+  text(ctx, '◆ shard   ● brazier   ◆ key   ◎ exit   ● Hollow', PANEL.x + PANEL.w / 2, PANEL.y + 570, 12.5, 'rgba(255,233,189,0.65)', 'center', 700);
+  button(ctx, state, 'hint', x, PANEL.y + 588, 92, 38, 'HINT (H)', { size: 14 });
+  button(ctx, state, 'flare', x + 100, PANEL.y + 588, 92, 38, 'FLARE (F)', { size: 14, primary: flareReady });
+  button(ctx, state, 'pause', x + 200, PANEL.y + 588, 88, 38, 'PAUSE', { size: 14 });
 }
 
 function wrapText(ctx, str, x, y, maxW, lineH, size, color) {
@@ -765,7 +882,7 @@ function wrapText(ctx, str, x, y, maxW, lineH, size, color) {
 
 function drawBottomBar(ctx, state) {
   panel(ctx, 24, 752, 1232, 36, 'rgba(12,9,20,0.8)');
-  text(ctx, 'WASD / ARROWS move      CLICK a corridor to walk there      H hint      R restart      P pause      M mute      ESC map',
+  text(ctx, 'WASD / ARROWS move     CLICK a corridor to walk there     F flare (14 oil)     H hint     R restart     P pause     ESC map',
     640, 771, 14.5, 'rgba(255,233,189,0.85)', 'center', 700, 1);
   if (state.message && state.t < state.message.until) {
     panel(ctx, 144, 696, 640, 42, 'rgba(20,12,28,0.94)', 'rgba(255,207,125,0.7)');
@@ -793,7 +910,7 @@ function drawMapScreen(ctx, state) {
   text(ctx, 'LANTERN DEPTHS', 640, 62, 58, '#ffe9bd', 'center', 900, 6);
   text(ctx, 'Your lantern light is your map: every step burns oil, light reveals and remembers the corridors,',
     640, 104, 17, 'rgba(255,255,255,0.88)', 'center', 600);
-  text(ctx, 'and in the dark the Hollows hunt. Refuel at braziers, carry keys through locked doors, reach the glowing exit.',
+  text(ctx, 'and in the dark the Hollows hunt. Flare your lantern to drive them back, chain ember shards, reach the glowing exit.',
     640, 128, 17, 'rgba(255,255,255,0.88)', 'center', 600);
 
   WORLDS.forEach((w, wi) => {
@@ -907,17 +1024,18 @@ function drawComplete(ctx, state) {
     ['SHARDS', `${state.shardsGot} / ${state.maze.shards.length}`],
     ['MAP EXPLORED', `${Math.round((state.explored.size / (state.maze.w * state.maze.h)) * 100)}%`],
     ['OIL REMAINING', `${Math.max(0, Math.ceil(state.oil))}`],
+    ['EMBER CHAIN / FLARES', `x${state.bestCombo || 0} best · ${state.flaresUsed || 0} flares`],
     ['SCORE', `${state.score}`],
   ];
   rows.forEach(([label, value], i) => {
-    const y = 288 + i * 34;
+    const y = 282 + i * 31;
     text(ctx, label, 380, y, 15, 'rgba(255,233,189,0.7)', 'left', 900, 2);
     text(ctx, value, 900, y, 20, '#ffffff', 'right', 900);
   });
   text(ctx, 'YOUR ROUTE, REPLAYED', 640, 506, 13, '#8be9ff', 'center', 900, 3);
   const replayDot = state.replayDot();
   drawMinimap(ctx, state, 470, 522, 340, 118, {
-    revealAll: true, hidePlayer: true, hideHint: true,
+    revealAll: true, hidePlayer: true, hideHint: true, hideChasers: true,
     path: state.trail, replayDot,
   });
   if (result.won && state.mode === 'campaign' && state.levelIndex < LEVELS.length - 1) {
@@ -959,9 +1077,9 @@ function drawHowto(ctx, state) {
     ['BRAZIERS', 'Stand in a brazier flame to refill oil. When oil runs low your light shrinks — and the Hollows move faster.'],
     ['KEYS & DOORS', 'Coloured keys open matching locked doors on the way out. Keys hide in dead ends.'],
     ['HOLLOWS', 'Masked hunters pathfind through the maze. A touch costs a heart and spills oil. Lose all three and the dark keeps you.'],
+    ['FLARE & EMBER CHAIN', 'Press F to burn 14 oil in a flare: it reveals a wide ring of corridors and stuns nearby Hollows. Shards gathered in quick succession chain for ever more score.'],
     ['TRAPS & PORTALS', 'Spike traps slow you and spill oil. Portal pairs fold the maze in half — for you and for Hollows.'],
-    ['STARS', 'Finish for one star. Beat par time for the second. Beat par steps with every shard for the third.'],
-    ['GHOST', 'Retry a maze and your previous run races beside you as a ghost.'],
+    ['STARS & GHOST', 'Beat par for stars; retry a maze and your previous run races beside you as a ghost.'],
   ];
   let y = 200;
   for (const [head, body] of lines) {
