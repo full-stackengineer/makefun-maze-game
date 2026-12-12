@@ -10,7 +10,10 @@ Entered in the make.fun [best maze game bounty](https://make.fun/c/best-maze-gam
 remembers the corridors, braziers refuel you, and when the light shrinks the
 masked Hollows hunt faster. Carry coloured keys through locked doors, gather
 ember shards, dodge spike traps, fold through portals, and reach the glowing
-exit — timed, step-counted, and raced against your own ghost.
+exit — timed, step-counted, and raced against your own ghost. Burn 14 oil
+to **flare** the lantern wide open: the burst reveals a ring of corridors
+and drives nearby Hollows back, stunned. Shards gathered in quick
+succession build an **ember chain** worth ever more score.
 
 ## What's inside
 
@@ -20,6 +23,7 @@ exit — timed, step-counted, and raced against your own ghost.
 - Keys and locked doors, braziers, spike traps, portal pairs, pathfinding Hollows
 - Par time and par steps, three-star ratings, best times, score
 - Daily Descent (date-seeded), Endless Deep, Time Trial
+- Lantern flare (light as a weapon, paid in oil), ember-chain shard scoring
 - Hint breadcrumbs, ghost replay of your previous attempt, route replay on the results screen
 - 10 achievements, synthesised sound (no audio files), keyboard + mouse + touch
 
@@ -28,7 +32,8 @@ exit — timed, step-counted, and raced against your own ghost.
 Static files, no build step, no network: serve `game/` with any static server
 (`node serve.ts` in this repo) and open `game/index.html` in desktop Chrome.
 
-Controls: WASD / arrows to move, click a corridor to walk there, H for a hint,
+Controls: WASD / arrows to move, click a corridor to walk there, F to flare
+the lantern (14 oil), H for a hint,
 R to restart, P to pause, M to mute, Esc for the map.
 
 ## Layout
