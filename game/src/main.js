@@ -50,7 +50,7 @@ const state = {
   trail: [],
   ghost: null,
   ghostRecord: [],
-  oil: 100, hearts: 3, steps: 0, score: 0, shardsGot: 0, hints: 3,
+  oil: 100, hearts: 3, steps: 0, score: 0, shardsGot: 0, hints: 3, wicks: 0,
   keysHeld: new Set(),
   elapsed: 0,
   hintPath: null, hintUntil: 0,
@@ -74,7 +74,7 @@ const state = {
     if (held.length) return 'You carry a key. Find its matching locked door on the way to the exit.';
     if (locked.length) return `Find the ${['brass', 'verdigris', 'rose', 'frost'][locked[0].color]} key in a dead end, then open its door.`;
     if (this.mode === 'endless') return `Reach the exit to descend to depth ${this.depth + 1}. The maze grows; the oil does not.`;
-    return 'Reach the glowing EXIT. Gather ember shards and keep your lantern fed.';
+    return 'Reach the glowing EXIT. Star wicks widen your light; shards chain for score.';
   },
   replayDot() {
     if (!this.trail.length) return null;
@@ -181,6 +181,7 @@ function startRun(mode, levelIndex = state.selectedLevel, depth = 1, keepGhost =
   state.steps = 0;
   state.score = 0;
   state.shardsGot = 0;
+  state.wicks = 0;
   state.hints = 3;
   state.keysHeld = new Set();
   state.elapsed = 0;
@@ -199,7 +200,8 @@ function startRun(mode, levelIndex = state.selectedLevel, depth = 1, keepGhost =
 }
 
 function lightRadiusCells() {
-  return 2.1 + (state.oil / 100) * 4.6;
+  // Oil sets the base light; every star wick found widens it for good.
+  return 2.1 + (state.oil / 100) * 4.6 + (state.wicks || 0) * 0.55;
 }
 
 function revealAround(cx, cy, bonus = 0) {
@@ -309,6 +311,18 @@ function arriveAtCell(cx, cy) {
       burst(cx, cy, '#ffd34d', 20, 100);
       floater(cx, cy, 'KEY +250', '#ffd34d');
       say('Key in hand. Its door glows the same colour on your map.');
+      sfx.key();
+    }
+  }
+  for (const wick of maze.wicks || []) {
+    if (!wick.taken && wick.x === cx && wick.y === cy) {
+      wick.taken = true;
+      state.wicks = (state.wicks || 0) + 1;
+      state.score += 200;
+      burst(cx, cy, '#fff3c4', 30, 120);
+      floater(cx, cy, `STAR WICK ${state.wicks}/3 — LIGHT WIDENS!`, '#fff3c4');
+      say('A star wick! Your lantern light is wider for the rest of this descent.');
+      revealAround(cx, cy);
       sfx.key();
     }
   }
@@ -749,6 +763,15 @@ function poseMidRun(fraction, oil, hearts) {
     chaser.x = chaser.cx = chaser.tx = ahead.x;
     chaser.y = chaser.cy = chaser.ty = ahead.y;
     state.explored.add(`${ahead.x},${ahead.y}`);
+  }
+  state.wicks = 2;
+  if (maze.wicks && maze.wicks.length) {
+    // pose the last star wick a few corridors ahead, inside the light
+    const spot = maze.solution[Math.min(maze.solution.length - 2, at + 3)];
+    maze.wicks.forEach((wk, i) => { wk.taken = i < 2; });
+    const last = maze.wicks[maze.wicks.length - 1];
+    last.x = spot.x; last.y = spot.y; last.taken = false;
+    state.explored.add(`${spot.x},${spot.y}`);
   }
   state.combo = 4;
   state.bestCombo = 4;
