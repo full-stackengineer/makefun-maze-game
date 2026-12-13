@@ -217,10 +217,21 @@ export function generateMaze(level, seed) {
     portals.push({ a: portalSpots[i], b: portalSpots[i + 1], hue: i / 2 });
   }
   const chaserSpawns = take((c) => c.d > Math.floor(solution.length * 0.45), level.chasers, 6);
+  // Star wicks: three rare pickups hidden off the solution path. Each one
+  // permanently widens the lantern's light for the rest of the run, so a
+  // detour into the dark buys a bigger map for everything after it.
+  const deadEndSet = new Set(deadEnds.map((c) => `${c.x},${c.y}`));
+  let wicks = take((c) => deadEndSet.has(`${c.x},${c.y}`) && c.d > 7, 3, 6)
+    .map((c) => ({ ...c, taken: false }));
+  if (wicks.length < 3) {
+    const extra = take((c) => c.d > 9 && !onSolution.has(`${c.x},${c.y}`), 3 - wicks.length, 6)
+      .map((c) => ({ ...c, taken: false }));
+    wicks = wicks.concat(extra);
+  }
 
   return {
     w, h, cells, rooms, start, exit, solution, doors, keys,
-    braziers, shards, traps, portals, chaserSpawns,
+    braziers, shards, traps, portals, chaserSpawns, wicks,
     parSteps: solution.length - 1,
   };
 }
