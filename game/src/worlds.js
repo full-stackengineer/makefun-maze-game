@@ -3,37 +3,37 @@
 export const WORLDS = [
   {
     id: 'ember', name: 'EMBER HALLS', epithet: 'Where the first lantern was lit',
-    floorA: '#9c7a55', floorB: '#8d6c4a', wallTop: '#5d3a24', wallFace: '#2e1c10',
+    floorA: '#e8c491', floorB: '#dbb57e', wallTop: '#4a2a16', wallFace: '#211106',
     wallEdge: '#c98a4e', glow: '#ffb347', accent: '#ffcf7d', decor: 'torch',
     sky: ['#1a0f0a', '#2b1710'],
   },
   {
     id: 'verdigris', name: 'VERDIGRIS VAULTS', epithet: 'Copper doors, green dark',
-    floorA: '#7fae95', floorB: '#6f9c84', wallTop: '#2a5546', wallFace: '#122e25',
+    floorA: '#a9dcb9', floorB: '#92cba4', wallTop: '#173f31', wallFace: '#0a2018',
     wallEdge: '#8fd0ae', glow: '#7dffc4', accent: '#b6ffd9', decor: 'moss',
     sky: ['#081511', '#10241c'],
   },
   {
     id: 'frost', name: 'FROSTGLASS', epithet: 'The maze remembers every footstep',
-    floorA: '#8fb0c4', floorB: '#7d9fb6', wallTop: '#3f627c', wallFace: '#1d3446',
+    floorA: '#b5def5', floorB: '#9ccbe9', wallTop: '#2c4d66', wallFace: '#122636',
     wallEdge: '#d7f2ff', glow: '#aee6ff', accent: '#e3f7ff', decor: 'crystal',
     sky: ['#0a141d', '#142636'],
   },
   {
     id: 'chapel', name: 'SUNKEN CHAPEL', epithet: 'Bells under black water',
-    floorA: '#8a82b0', floorB: '#7a72a0', wallTop: '#443d6b', wallFace: '#211d3d',
+    floorA: '#c6bcf0', floorB: '#b0a2e0', wallTop: '#332b57', wallFace: '#171233',
     wallEdge: '#b3a8e8', glow: '#c9b8ff', accent: '#e6dcff', decor: 'candle',
     sky: ['#100e20', '#1d1936'],
   },
   {
     id: 'library', name: 'ASHEN LIBRARY', epithet: 'Every corridor is a burned page',
-    floorA: '#a88964', floorB: '#977757', wallTop: '#63482e', wallFace: '#332416',
+    floorA: '#ecd3a4', floorB: '#dec08e', wallTop: '#4f371d', wallFace: '#241608',
     wallEdge: '#e0bd8a', glow: '#ffd28a', accent: '#ffe9bd', decor: 'books',
     sky: ['#171008', '#291b0e'],
   },
   {
     id: 'deep', name: 'THE STARLESS DEEP', epithet: 'No light down here but yours',
-    floorA: '#8d70a3', floorB: '#7d6194', wallTop: '#4c3260', wallFace: '#261735',
+    floorA: '#d3aee8', floorB: '#bf94d9', wallTop: '#3a2150', wallFace: '#1a0c2b',
     wallEdge: '#cf8fe8', glow: '#ff9de2', accent: '#ffd0f2', decor: 'rune',
     sky: ['#0d0714', '#1c0f2b'],
   },
@@ -74,6 +74,8 @@ export const ACHIEVEMENTS = [
   { id: 'deep', name: 'Into the Deep', desc: 'Reach Endless depth 5' },
   { id: 'swift', name: 'Swift Lantern', desc: 'Beat par by 30 seconds' },
   { id: 'starless', name: 'Starless', desc: 'Finish the Last Lantern' },
+  { id: 'mothkeeper', name: 'Mothkeeper', desc: 'Gather all 3 ember moths' },
+  { id: 'relic-bearer', name: 'Relic Bearer', desc: 'Carry the Sun Relic out' },
 ];
 
 export const GENERATOR_NAMES = {
