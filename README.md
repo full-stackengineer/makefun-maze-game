@@ -15,8 +15,13 @@ to **flare** the lantern wide open: the burst reveals a ring of corridors
 and drives nearby Hollows back, stunned. Shards gathered in quick
 succession build an **ember chain** worth ever more score. Three **star
 wicks** hide off the route in every maze; each one permanently widens your
-lantern light for the rest of the descent, and three live side quests
-(half the shards, map 60%, untouched) tick off in the HUD as you play.
+lantern light for the rest of the descent. Three **ember moths** join your
+lantern as an orbiting swarm — wider light, slower oil burn — while the
+golden **Sun Relic** waits in a far dead end: carry it out for +600 and a
+further bonus, but it raises **dread**, the meter that quickens every
+Hollow when low oil or a near hunter feeds it. Flares and braziers calm
+dread. Four live side quests (shards, map 60%, moths, relic) tick off in
+the HUD as you play.
 
 ## What's inside
 
@@ -27,9 +32,11 @@ lantern light for the rest of the descent, and three live side quests
 - Par time and par steps, three-star ratings, best times, score
 - Daily Descent (date-seeded), Endless Deep, Time Trial
 - Lantern flare (light as a weapon, paid in oil), ember-chain shard scoring
-- Star wicks that widen your light, live side quests, bright-corridor 2.5D view
+- Star wicks and an ember-moth swarm that widen your light, the Sun Relic
+  detour, a dread meter that quickens Hollows, live side quests,
+  bright-corridor 2.5D view with a closer camera
 - Hint breadcrumbs, ghost replay of your previous attempt, route replay on the results screen
-- 10 achievements, synthesised sound (no audio files), keyboard + mouse + touch
+- 12 achievements, synthesised sound (no audio files), keyboard + mouse + touch
 
 ## Play
 
