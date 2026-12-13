@@ -13,7 +13,10 @@ ember shards, dodge spike traps, fold through portals, and reach the glowing
 exit — timed, step-counted, and raced against your own ghost. Burn 14 oil
 to **flare** the lantern wide open: the burst reveals a ring of corridors
 and drives nearby Hollows back, stunned. Shards gathered in quick
-succession build an **ember chain** worth ever more score.
+succession build an **ember chain** worth ever more score. Three **star
+wicks** hide off the route in every maze; each one permanently widens your
+lantern light for the rest of the descent, and three live side quests
+(half the shards, map 60%, untouched) tick off in the HUD as you play.
 
 ## What's inside
 
@@ -24,6 +27,7 @@ succession build an **ember chain** worth ever more score.
 - Par time and par steps, three-star ratings, best times, score
 - Daily Descent (date-seeded), Endless Deep, Time Trial
 - Lantern flare (light as a weapon, paid in oil), ember-chain shard scoring
+- Star wicks that widen your light, live side quests, bright-corridor 2.5D view
 - Hint breadcrumbs, ghost replay of your previous attempt, route replay on the results screen
 - 10 achievements, synthesised sound (no audio files), keyboard + mouse + touch
 
