@@ -3,37 +3,37 @@
 export const WORLDS = [
   {
     id: 'ember', name: 'EMBER HALLS', epithet: 'Where the first lantern was lit',
-    floorA: '#5a4230', floorB: '#4e3828', wallTop: '#8a5a3b', wallFace: '#5d3a24',
+    floorA: '#9c7a55', floorB: '#8d6c4a', wallTop: '#5d3a24', wallFace: '#2e1c10',
     wallEdge: '#c98a4e', glow: '#ffb347', accent: '#ffcf7d', decor: 'torch',
     sky: ['#1a0f0a', '#2b1710'],
   },
   {
     id: 'verdigris', name: 'VERDIGRIS VAULTS', epithet: 'Copper doors, green dark',
-    floorA: '#3f5c4e', floorB: '#355144', wallTop: '#4e7d6a', wallFace: '#2f5244',
+    floorA: '#7fae95', floorB: '#6f9c84', wallTop: '#2a5546', wallFace: '#122e25',
     wallEdge: '#8fd0ae', glow: '#7dffc4', accent: '#b6ffd9', decor: 'moss',
     sky: ['#081511', '#10241c'],
   },
   {
     id: 'frost', name: 'FROSTGLASS', epithet: 'The maze remembers every footstep',
-    floorA: '#435c70', floorB: '#3a5064', wallTop: '#7fa6bd', wallFace: '#46657c',
+    floorA: '#8fb0c4', floorB: '#7d9fb6', wallTop: '#3f627c', wallFace: '#1d3446',
     wallEdge: '#d7f2ff', glow: '#aee6ff', accent: '#e3f7ff', decor: 'crystal',
     sky: ['#0a141d', '#142636'],
   },
   {
     id: 'chapel', name: 'SUNKEN CHAPEL', epithet: 'Bells under black water',
-    floorA: '#4c4870', floorB: '#413d61', wallTop: '#6a6391', wallFace: '#403b5e',
+    floorA: '#8a82b0', floorB: '#7a72a0', wallTop: '#443d6b', wallFace: '#211d3d',
     wallEdge: '#b3a8e8', glow: '#c9b8ff', accent: '#e6dcff', decor: 'candle',
     sky: ['#100e20', '#1d1936'],
   },
   {
     id: 'library', name: 'ASHEN LIBRARY', epithet: 'Every corridor is a burned page',
-    floorA: '#5f4f3c', floorB: '#534434', wallTop: '#97795a', wallFace: '#5f4a34',
+    floorA: '#a88964', floorB: '#977757', wallTop: '#63482e', wallFace: '#332416',
     wallEdge: '#e0bd8a', glow: '#ffd28a', accent: '#ffe9bd', decor: 'books',
     sky: ['#171008', '#291b0e'],
   },
   {
     id: 'deep', name: 'THE STARLESS DEEP', epithet: 'No light down here but yours',
-    floorA: '#4d3c60', floorB: '#423252', wallTop: '#6d4a7d', wallFace: '#41294f',
+    floorA: '#8d70a3', floorB: '#7d6194', wallTop: '#4c3260', wallFace: '#261735',
     wallEdge: '#cf8fe8', glow: '#ff9de2', accent: '#ffd0f2', decor: 'rune',
     sky: ['#0d0714', '#1c0f2b'],
   },
