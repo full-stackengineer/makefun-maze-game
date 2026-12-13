@@ -61,6 +61,8 @@ const state = {
   shake: 0, flash: 0, invulnUntil: 0,
   flareUntil: 0, flareReadyAt: 0, flaresUsed: 0,
   combo: 0, comboUntil: 0, bestCombo: 0,
+  moths: 0, mothPickups: [], relic: null, relicGot: false,
+  dread: 0, dreadPeak: 0,
   result: null,
   keysDown: new Set(),
   lastHollowWarn: 0,
@@ -74,7 +76,8 @@ const state = {
     if (held.length) return 'You carry a key. Find its matching locked door on the way to the exit.';
     if (locked.length) return `Find the ${['brass', 'verdigris', 'rose', 'frost'][locked[0].color]} key in a dead end, then open its door.`;
     if (this.mode === 'endless') return `Reach the exit to descend to depth ${this.depth + 1}. The maze grows; the oil does not.`;
-    return 'Reach the glowing EXIT. Star wicks widen your light; shards chain for score.';
+    if (this.relic && !this.relicGot && this.explored.has(`${this.relic.x},${this.relic.y}`)) return 'The SUN RELIC glints nearby — carry it out for +600. Ember moths widen your light.';
+    return 'Reach the glowing EXIT. Moths and star wicks widen your light; dread quickens the Hollows.';
   },
   replayDot() {
     if (!this.trail.length) return null;
@@ -166,6 +169,34 @@ function startRun(mode, levelIndex = state.selectedLevel, depth = 1, keepGhost =
   state.seedKey = seedKey;
   state.maze = generateMaze(levelDef, seedKey);
   const { maze } = state;
+  // Ember moths + the Sun Relic: optional depth off the solution route.
+  // Moths join your swarm (wider light, slower oil burn); the relic is a
+  // risky detour worth carrying out. Dread is the dark pushing back.
+  {
+    const dist = bfsDistances(maze.cells, maze.w, maze.h, maze.start, null);
+    const takenCells = new Set([`${maze.start.x},${maze.start.y}`, `${maze.exit.x},${maze.exit.y}`,
+      ...maze.keys.map((k) => `${k.x},${k.y}`), ...(maze.wicks || []).map((k) => `${k.x},${k.y}`),
+      ...maze.braziers.map((k) => `${k.x},${k.y}`), ...maze.shards.map((k) => `${k.x},${k.y}`)]);
+    const cells = [];
+    for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
+      const d = dist[y * maze.w + x];
+      if (d > 5 && d < 999 && !takenCells.has(`${x},${y}`)) {
+        const walls = maze.cells[y * maze.w + x].walls.filter(Boolean).length;
+        cells.push({ x, y, d, dead: walls >= 3, h: hashSeed(`${seedKey}-pickup-${x}-${y}`) });
+      }
+    }
+    const byFar = [...cells].sort((a, b) => (b.dead - a.dead) || (b.d - a.d));
+    state.relic = byFar.length ? { x: byFar[0].x, y: byFar[0].y, taken: false } : null;
+    if (state.relic) takenCells.add(`${state.relic.x},${state.relic.y}`);
+    const spread = cells.filter((c) => !takenCells.has(`${c.x},${c.y}`))
+      .sort((a, b) => a.h - b.h);
+    state.mothPickups = [];
+    for (const c of spread) {
+      if (state.mothPickups.length >= 3) break;
+      if (state.mothPickups.some((m) => Math.hypot(m.x - c.x, m.y - c.y) < 5)) continue;
+      state.mothPickups.push({ x: c.x, y: c.y, taken: false });
+    }
+  }
   state.player = { x: maze.start.x, y: maze.start.y, cx: maze.start.x, cy: maze.start.y,
     tx: maze.start.x, ty: maze.start.y, facing: 1, path: [], speed: 5.4 };
   state.chasers = maze.chaserSpawns.map((s, i) => ({
@@ -191,6 +222,7 @@ function startRun(mode, levelIndex = state.selectedLevel, depth = 1, keepGhost =
   state.shake = 0; state.flash = 0; state.invulnUntil = 0;
   state.flareUntil = 0; state.flareReadyAt = 0; state.flaresUsed = 0;
   state.combo = 0; state.comboUntil = 0; state.bestCombo = 0;
+  state.moths = 0; state.relicGot = false; state.dread = 0; state.dreadPeak = 0;
   state.result = null;
   state._lastArrive = { x: maze.start.x, y: maze.start.y };
   state.screen = 'playing';
@@ -201,7 +233,7 @@ function startRun(mode, levelIndex = state.selectedLevel, depth = 1, keepGhost =
 
 function lightRadiusCells() {
   // Oil sets the base light; every star wick found widens it for good.
-  return 2.1 + (state.oil / 100) * 4.6 + (state.wicks || 0) * 0.55;
+  return 2.1 + (state.oil / 100) * 4.6 + (state.wicks || 0) * 0.55 + (state.moths || 0) * 0.38;
 }
 
 function revealAround(cx, cy, bonus = 0) {
@@ -225,6 +257,7 @@ function useFlare() {
   state.flareUntil = state.t + 1.15;
   state.flareReadyAt = state.t + 6;
   state.flaresUsed += 1;
+  state.dread = Math.max(0, state.dread - 42);
   const p = state.player;
   revealAround(p.cx, p.cy, 4.2);
   let driven = 0;
@@ -326,9 +359,34 @@ function arriveAtCell(cx, cy) {
       sfx.key();
     }
   }
+  for (const moth of state.mothPickups || []) {
+    if (!moth.taken && moth.x === cx && moth.y === cy) {
+      moth.taken = true;
+      state.moths = Math.min(3, (state.moths || 0) + 1);
+      state.score += 150;
+      state.dread = Math.max(0, state.dread - 18);
+      if (state.moths >= 3) unlock('mothkeeper');
+      burst(cx, cy, '#ffd9ec', 22, 95);
+      floater(cx, cy, `EMBER MOTH ${state.moths}/3 — LIGHT WIDENS!`, '#ffd9ec');
+      say('An ember moth joins your lantern: wider light, slower oil burn.');
+      revealAround(cx, cy);
+      sfx.key();
+    }
+  }
+  if (state.relic && !state.relic.taken && state.relic.x === cx && state.relic.y === cy) {
+    state.relic.taken = true;
+    state.relicGot = true;
+    state.score += 600;
+    state.dread = Math.min(100, state.dread + 22);
+    burst(cx, cy, '#ffd34d', 36, 130);
+    floater(cx, cy, 'SUN RELIC +600 — CARRY IT OUT!', '#ffd34d');
+    say('You lift the Sun Relic. The dark notices: dread rises, Hollows quicken.');
+    sfx.door();
+  }
   for (const brazier of maze.braziers) {
     if (brazier.lit && brazier.x === cx && brazier.y === cy && state.oil < 96) {
       state.oil = Math.min(100, state.oil + 46);
+      state.dread = Math.max(0, state.dread - 30);
       state.score += 25;
       burst(cx, cy, '#ff8a3d', 24, 95);
       floater(cx, cy, 'OIL +46', '#ffb347');
@@ -378,13 +436,15 @@ function finishRun(won, reason = '') {
     if (state.elapsed <= levelDef.par && state.steps <= Math.ceil(maze.parSteps * 1.35)
       && state.shardsGot === maze.shards.length) stars = 3;
     const timeBonus = Math.max(0, Math.round((levelDef.par - state.elapsed) * 6));
-    state.score += 500 + timeBonus + Math.round(state.oil) * 3 + state.hearts * 150;
+    state.score += 500 + timeBonus + Math.round(state.oil) * 3 + state.hearts * 150
+      + (state.relicGot ? 400 : 0) + (state.moths || 0) * 120;
     state.save.totals.wins += 1;
     unlock('first-exit');
     if (state.oil < 10) unlock('dark-walker');
     if (state.hearts === 3) unlock('untouched');
     if (state.explored.size / (maze.w * maze.h) >= 0.9) unlock('cartographer');
     if (state.elapsed <= levelDef.par - 30) unlock('swift');
+    if (state.relicGot) unlock('relic-bearer');
     if (state.mode === 'daily') unlock('daily');
     if (state.mode === 'endless' && state.depth >= 5) unlock('deep');
     if (state.mode === 'campaign') {
@@ -416,6 +476,7 @@ function hurtPlayer(chaser) {
   if (state.t < state.invulnUntil || state.screen !== 'playing') return;
   state.hearts -= 1;
   state.oil = Math.max(0, state.oil - 16);
+  state.dread = Math.min(100, state.dread + 26);
   state.flash = 1;
   state.shake = 1;
   state.invulnUntil = state.t + 2.2;
@@ -491,7 +552,20 @@ function update(dt) {
   if (state.screen !== 'playing') return;
 
   state.elapsed += dt;
-  state.oil = Math.max(0, state.oil - state.levelDef.drain * dt);
+  state.oil = Math.max(0, state.oil - state.levelDef.drain * (1 - (state.moths || 0) * 0.12) * dt);
+  // DREAD: low oil and near Hollows feed it; bright light starves it.
+  // High dread quickens every Hollow — flare and braziers push it back.
+  {
+    const nearest = state.chasers.length
+      ? Math.min(...state.chasers.map((c) => Math.hypot(c.x - state.player.x, c.y - state.player.y))) : 99;
+    let delta = -2.6;
+    if (state.oil < 35) delta += 3.4;
+    if (state.oil < 18) delta += 3.2;
+    if (nearest < 4.5) delta += 4.2;
+    if (state.relicGot) delta += 0.9;
+    state.dread = clamp(state.dread + delta * dt, 0, 100);
+    state.dreadPeak = Math.max(state.dreadPeak, state.dread);
+  }
   if (state.mode === 'trial' && state.elapsed > state.levelDef.par * 1.4) {
     finishRun(false, 'Time trial over — the lantern guttered out at the deadline.');
     return;
@@ -523,7 +597,7 @@ function update(dt) {
   }
   revealAround(p.cx, p.cy);
 
-  const darkBoost = state.oil < 22 ? 1.45 : state.oil < 45 ? 1.18 : 1;
+  const darkBoost = (state.oil < 22 ? 1.45 : state.oil < 45 ? 1.18 : 1) * (state.dread >= 70 ? 1.16 : state.dread >= 45 ? 1.07 : 1);
   for (const chaser of state.chasers) {
     chaser.alert = Math.max(0, chaser.alert - dt);
     if (state.t < chaser.stunUntil) continue; // reeling from a flare
@@ -706,6 +780,7 @@ function stageShot(kind) {
     state.steps = state.maze.parSteps + 21;
     state.shardsGot = state.maze.shards.length - 1;
     state.score = 2140;
+    state.moths = 3; state.relicGot = true; state.dreadPeak = 71; if (state.relic) state.relic.taken = true;
     state.result = { won: true, stars: 2, subtitle: `${state.world.name} · ${state.levelDef.name} — the lantern holds. Score 2140.` };
     state.screen = 'complete';
     state.t = 3.1;
@@ -772,6 +847,21 @@ function poseMidRun(fraction, oil, hearts) {
     const last = maze.wicks[maze.wicks.length - 1];
     last.x = spot.x; last.y = spot.y; last.taken = false;
     state.explored.add(`${spot.x},${spot.y}`);
+  }
+  state.moths = 2;
+  state.dread = 58;
+  state.dreadPeak = 64;
+  if (state.mothPickups && state.mothPickups.length) {
+    state.mothPickups.forEach((m, i) => { m.taken = i < 2; });
+    const spot2 = maze.solution[Math.min(maze.solution.length - 2, at + 5)];
+    const lastMoth = state.mothPickups[state.mothPickups.length - 1];
+    lastMoth.x = spot2.x; lastMoth.y = spot2.y; lastMoth.taken = false;
+    state.explored.add(`${spot2.x},${spot2.y}`);
+  }
+  if (state.relic) {
+    const spot3 = maze.solution[Math.max(0, at - 2)];
+    state.relic.x = spot3.x; state.relic.y = spot3.y; state.relic.taken = false;
+    state.explored.add(`${spot3.x},${spot3.y}`);
   }
   state.combo = 4;
   state.bestCombo = 4;
