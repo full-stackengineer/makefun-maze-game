@@ -6,7 +6,7 @@ import { clamp, formatTime, hashSeed } from './rng.js';
 
 export const VIEW = { x: 24, y: 100, w: 880, h: 640 };
 export const PANEL = { x: 928, y: 100, w: 328, h: 640 };
-const TILE = 42;
+const TILE = 54;
 
 function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -196,7 +196,7 @@ function drawBearer(ctx, x, y, t, facing, world) {
   const bob = Math.sin(t * 9) * 1.6;
   ctx.save();
   ctx.translate(x, y + bob);
-  ctx.scale(1.78, 1.78);
+  ctx.scale(2.05, 2.05);
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.beginPath(); ctx.ellipse(0, 15 - bob, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
   // cloak
@@ -248,7 +248,7 @@ function drawHollow(ctx, x, y, t, seed, stunned = false) {
   aura.addColorStop(1, 'rgba(150,90,255,0)');
   ctx.fillStyle = aura;
   ctx.beginPath(); ctx.arc(0, -4, 46, 0, Math.PI * 2); ctx.fill();
-  ctx.scale(1.82, 1.82);
+  ctx.scale(2.08, 2.08);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath(); ctx.ellipse(-sway, 17, 12, 4.5, 0, 0, Math.PI * 2); ctx.fill();
   const body = ctx.createLinearGradient(0, -20, 0, 18);
@@ -274,6 +274,27 @@ function drawHollow(ctx, x, y, t, seed, stunned = false) {
   ctx.fillStyle = stunned ? '#ffe9a8' : '#ff3b57';
   ctx.beginPath(); ctx.arc(-2.8, -14.5, 1.15, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(2.8, -14.5, 1.15, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawMoth(ctx, x, y, t, seed, scale = 1) {
+  const flap = Math.sin(t * 16 + seed * 5) * 0.55;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.rotate(side * (0.5 + flap * 0.5));
+    ctx.fillStyle = 'rgba(255,217,236,0.92)';
+    ctx.beginPath(); ctx.ellipse(side * 10, -3, 11, 6.5, side * -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,157,226,0.75)';
+    ctx.beginPath(); ctx.ellipse(side * 8, 4, 8, 4.6, side * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#4a2438';
+  ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 9, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe9a8';
+  ctx.beginPath(); ctx.arc(0, -8, 3, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -340,21 +361,13 @@ function drawMazeView(ctx, state) {
     // connects into one readable route network against the dark walls.
     ctx.fillStyle = checker ? world.floorA : world.floorB;
     ctx.fillRect(sx, sy, TILE, TILE);
-    const pathGlow = ctx.createRadialGradient(sx + TILE / 2, sy + TILE / 2, 2, sx + TILE / 2, sy + TILE / 2, TILE * 0.75);
-    pathGlow.addColorStop(0, 'rgba(255,236,190,0.38)');
-    pathGlow.addColorStop(1, 'rgba(255,236,190,0)');
-    ctx.fillStyle = pathGlow;
-    ctx.fillRect(sx - 4, sy - 4, TILE + 8, TILE + 8);
-    // inset flagstone with a soft top highlight
-    ctx.fillStyle = 'rgba(255,244,214,0.20)';
-    rr(ctx, sx + 4, sy + 4, TILE - 8, TILE - 8, 8);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(30,18,8,0.28)';
-    ctx.lineWidth = 1.2;
-    rr(ctx, sx + 4, sy + 4, TILE - 8, TILE - 8, 8);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillRect(sx + 6, sy + 5, TILE - 12, 2);
+    // flat lantern-warm stone: corridors join into one bright route
+    // network; only a hairline seam separates flagstones.
+    ctx.strokeStyle = 'rgba(70,45,18,0.20)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx + 0.5, sy + 0.5, TILE - 1, TILE - 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    ctx.fillRect(sx + 3, sy + 2, TILE - 6, 2);
     if (kind === 'cell') {
       const cx = (tx - 1) / 2, cy = (ty - 1) / 2;
       drawDecor(ctx, world, sx, sy, TILE, hashSeed(`${state.seedKey}-decor-${cx}-${cy}`), t);
@@ -600,6 +613,52 @@ function drawMazeView(ctx, state) {
     ctx.fillRect(mx - 1.2, my, 2.4, 4.5);
   }
 
+  // ember moths: collect three, they orbit your lantern and widen it
+  for (const moth of state.mothPickups || []) {
+    if (moth.taken || !state.explored.has(`${moth.x},${moth.y}`)) continue;
+    const [sx, sy] = cellToScreen(moth.x, moth.y);
+    const bob = Math.sin(t * 5 + moth.x * 2) * 4;
+    const glow = ctx.createRadialGradient(sx, sy + bob, 2, sx, sy + bob, 44);
+    glow.addColorStop(0, 'rgba(255,217,236,0.65)');
+    glow.addColorStop(1, 'rgba(255,217,236,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(sx, sy + bob, 44, 0, Math.PI * 2); ctx.fill();
+    drawMoth(ctx, sx, sy + bob, t, moth.x * 1.7, 1.5);
+    rr(ctx, sx - 32, sy + bob - 42, 64, 19, 9);
+    ctx.fillStyle = 'rgba(46,16,36,0.92)'; ctx.fill();
+    text(ctx, 'MOTH', sx, sy + bob - 32, 12, '#ffd9ec', 'center', 900, 2);
+  }
+  // the Sun Relic: an optional golden idol in a dead end, +600 to carry out
+  if (state.relic && !state.relic.taken && state.explored.has(`${state.relic.x},${state.relic.y}`)) {
+    const [sx, sy] = cellToScreen(state.relic.x, state.relic.y);
+    const bob = Math.sin(t * 3 + state.relic.x) * 3;
+    const glow = ctx.createRadialGradient(sx, sy + bob, 2, sx, sy + bob, 58);
+    glow.addColorStop(0, 'rgba(255,211,77,0.7)');
+    glow.addColorStop(1, 'rgba(255,211,77,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(sx, sy + bob, 58, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffd34d';
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + t * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(a) * 17, sy + bob + Math.sin(a) * 17);
+      ctx.lineTo(sx + Math.cos(a) * 26, sy + bob + Math.sin(a) * 26);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffd34d';
+    ctx.beginPath(); ctx.arc(sx, sy + bob, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8a5a10';
+    ctx.beginPath(); ctx.arc(sx - 5, sy + bob - 2, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx + 5, sy + bob - 2, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#8a5a10'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(sx, sy + bob + 3, 6.5, 0.25, Math.PI - 0.25); ctx.stroke();
+    rr(ctx, sx - 38, sy + bob - 56, 76, 20, 10);
+    ctx.fillStyle = 'rgba(42,26,8,0.94)'; ctx.fill();
+    text(ctx, 'RELIC +600', sx, sy + bob - 45, 12, '#ffd34d', 'center', 900, 1);
+  }
+
   // ghost of the previous attempt, racing the same corridors
   if (state.ghost && state.ghost.length > 1) {
     const gt = state.elapsed;
@@ -627,17 +686,27 @@ function drawMazeView(ctx, state) {
     const [sx, sy] = cellToScreen(chaser.x, chaser.y);
     const stunned = t < (chaser.stunUntil || 0);
     drawHollow(ctx, sx, sy, t, i * 2.1, stunned);
-    rr(ctx, sx - 42, sy - 74, 84, 22, 11);
+    rr(ctx, sx - 42, sy - 86, 84, 22, 11);
     ctx.fillStyle = stunned ? 'rgba(240,180,90,0.95)' : 'rgba(60,8,24,0.92)'; ctx.fill();
-    text(ctx, stunned ? 'REELING!' : 'HOLLOW', sx, sy - 62, 13, stunned ? '#2a1a08' : '#ff8fa0', 'center', 900, 1);
+    text(ctx, stunned ? 'REELING!' : 'HOLLOW', sx, sy - 74, 13, stunned ? '#2a1a08' : '#ff8fa0', 'center', 900, 1);
     if (chaser.alert > 0 && !stunned) text(ctx, '!', sx + 30, sy - 34, 26, '#ff5d73', 'center', 900);
   });
 
   // the lantern bearer
   const [px, py] = cellToScreen(player.x, player.y);
+  ctx.strokeStyle = '#ffe9a8';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(px, py + 30, 30, 11, 0, 0, Math.PI * 2); ctx.stroke();
   if (!(state.invulnUntil > t && Math.floor(t * 10) % 2 === 0)) {
     drawBearer(ctx, px, py, t, player.facing, world);
   }
+  for (let i = 0; i < (state.moths || 0); i++) {
+    const a = t * 2.3 + (i / 3) * Math.PI * 2;
+    drawMoth(ctx, px + Math.cos(a) * 46, py - 26 + Math.sin(a * 1.7) * 14, t, i * 2.2, 1.05);
+  }
+  rr(ctx, px - 30, py - 78, 60, 21, 10);
+  ctx.fillStyle = 'rgba(42,26,8,0.94)'; ctx.fill();
+  text(ctx, 'YOU', px, py - 67, 13, '#ffe9a8', 'center', 900, 3);
 
   // particles + floaters
   for (const p of state.particles) {
@@ -653,11 +722,11 @@ function drawMazeView(ctx, state) {
   ctx.globalAlpha = 1;
 
   // darkness: the lantern is the map. Explored memory stays faintly lit.
-  const lightR = (2.1 + (state.oil / 100) * 4.6 + (state.wicks || 0) * 0.55) * TILE * 2;
+  const lightR = (2.1 + (state.oil / 100) * 4.6 + (state.wicks || 0) * 0.55 + (state.moths || 0) * 0.38) * TILE * 2;
   const dark = ctx.createRadialGradient(px, py, lightR * 0.38, px, py, lightR);
   dark.addColorStop(0, 'rgba(5,3,12,0)');
   dark.addColorStop(0.66, 'rgba(5,3,12,0.26)');
-  dark.addColorStop(1, 'rgba(5,3,12,0.80)');
+  dark.addColorStop(1, 'rgba(5,3,12,0.62)');
   ctx.fillStyle = dark;
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
   // warm lantern pool
@@ -707,6 +776,14 @@ function drawMazeView(ctx, state) {
       ctx.restore();
       text(ctx, 'EXIT', ax + 14, ay + 1, 16, '#2a1a08', 'center', 900, 2);
     }
+  }
+  if ((state.dread || 0) >= 45) {
+    const pulse = 0.10 + 0.07 * Math.sin(t * 5);
+    const vg = ctx.createRadialGradient(px, py, VIEW.w * 0.32, px, py, VIEW.w * 0.72);
+    vg.addColorStop(0, 'rgba(90,10,60,0)');
+    vg.addColorStop(1, `rgba(90,10,60,${pulse + (state.dread - 45) / 220})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
   }
   if (state.flash > 0) {
     ctx.fillStyle = `rgba(255,70,90,${state.flash * 0.28})`;
@@ -823,6 +900,12 @@ function drawMinimap(ctx, state, x, y, w, h, opts = {}) {
     ctx.setLineDash([]);
   }
 
+  for (const m of state.mothPickups || []) if (!m.taken && (opts.revealAll || state.explored.has(`${m.x},${m.y}`))) dot(m.x, m.y, '#ffd9ec', 3.6);
+  if (state.relic && !state.relic.taken && (opts.revealAll || state.explored.has(`${state.relic.x},${state.relic.y}`))) {
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ox + (state.relic.x + 0.5) * scale, oy + (state.relic.y + 0.5) * scale, 7, 0, Math.PI * 2); ctx.stroke();
+    dot(state.relic.x, state.relic.y, '#ffd34d', 4);
+  }
   // exit beacon: the way out is always marked, however dark the map
   const ex = ox + (maze.exit.x + 0.5) * scale, ey = oy + (maze.exit.y + 0.5) * scale;
   const pulse = 1 + 0.3 * Math.sin(state.t * 5);
@@ -874,16 +957,32 @@ function drawSidePanel(ctx, state) {
   }
   text(ctx, state.oil < 22 ? 'THE DARK IS HUNTING — FIND A BRAZIER' : 'Braziers refill your light',
     PANEL.x + PANEL.w / 2, PANEL.y + 376, 12.5, state.oil < 22 ? '#ff8fa0' : 'rgba(255,233,189,0.7)', 'center', 700);
+  // DREAD meter + moth swarm + relic: the three new systems, readable
+  text(ctx, 'DREAD', x, PANEL.y + 394, 12, 'rgba(255,217,236,0.85)', 'left', 900, 2);
+  rr(ctx, x + 58, PANEL.y + 387, 92, 13, 6);
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
+  if ((state.dread || 0) > 2) {
+    rr(ctx, x + 58, PANEL.y + 387, 92 * clamp(state.dread / 100, 0, 1), 13, 6);
+    ctx.fillStyle = state.dread >= 70 ? '#ff3b57' : state.dread >= 45 ? '#ff9de2' : '#b388ff';
+    ctx.fill();
+  }
+  text(ctx, `${Math.round(state.dread || 0)}${state.dread >= 45 ? '!' : ''}`, x + 158, PANEL.y + 394, 14,
+    state.dread >= 45 ? '#ff8fa0' : 'rgba(255,233,189,0.8)', 'left', 900);
+  for (let i = 0; i < 3; i++) {
+    ctx.globalAlpha = i < (state.moths || 0) ? 1 : 0.28;
+    drawMoth(ctx, PANEL.x + PANEL.w - 72 + i * 27, PANEL.y + 394, state.t, i * 2.2, 0.62);
+  }
+  ctx.globalAlpha = 1;
 
   // keys + hints
-  text(ctx, 'KEYS', x, PANEL.y + 408, 13, 'rgba(255,233,189,0.75)', 'left', 900, 2);
-  if (maze.doors.length === 0) text(ctx, 'no locked doors here', x + 62, PANEL.y + 408, 13, 'rgba(255,255,255,0.55)');
+  text(ctx, 'KEYS', x, PANEL.y + 424, 13, 'rgba(255,233,189,0.75)', 'left', 900, 2);
+  if (maze.doors.length === 0) text(ctx, 'no locked doors here', x + 62, PANEL.y + 424, 13, 'rgba(255,255,255,0.55)');
   maze.doors.forEach((door, i) => {
     const kx = x + 66 + i * 46;
     ctx.globalAlpha = door.open ? 0.25 : state.keysHeld.has(door.color) ? 1 : 0.45;
-    drawKeyIcon(ctx, kx, PANEL.y + 408, KEY_COLORS[door.color % 4], 1.05);
+    drawKeyIcon(ctx, kx, PANEL.y + 424, KEY_COLORS[door.color % 4], 1.05);
     ctx.globalAlpha = 1;
-    if (door.open) text(ctx, 'OPEN', kx + 3, PANEL.y + 428, 9, 'rgba(255,255,255,0.6)', 'center', 800);
+    if (door.open) text(ctx, 'OPEN', kx + 3, PANEL.y + 442, 9, 'rgba(255,255,255,0.6)', 'center', 800);
   });
   text(ctx, `HINTS  ${'◆'.repeat(state.hints)}${'◇'.repeat(Math.max(0, 3 - state.hints))}   (H)`,
     x, PANEL.y + 452, 15, '#8be9ff', 'left', 800, 1);
@@ -899,9 +998,10 @@ function drawSidePanel(ctx, state) {
   wrapText(ctx, objective, x + 14, PANEL.y + 512, PANEL.w - 68, 17, 15, '#ffffff');
   // three side quests, ticked live: depth the judge can read at a glance
   const quests = [
-    [`${state.shardsGot >= Math.ceil(maze.shards.length / 2) ? '✓' : '○'} half the shards`, state.shardsGot >= Math.ceil(maze.shards.length / 2)],
+    [`${state.shardsGot >= Math.ceil(maze.shards.length / 2) ? '✓' : '○'} shards`, state.shardsGot >= Math.ceil(maze.shards.length / 2)],
     [`${exploredPct >= 60 ? '✓' : '○'} map 60%`, exploredPct >= 60],
-    [`${state.hearts === 3 ? '✓' : '○'} untouched`, state.hearts === 3],
+    [`${(state.moths || 0) >= 3 ? '✓' : '○'} moths ${(state.moths || 0)}/3`, (state.moths || 0) >= 3],
+    [`${state.relicGot ? '✓' : '○'} relic`, Boolean(state.relicGot)],
   ];
   let qx = PANEL.x + 20;
   for (const [label, done] of quests) {
@@ -1029,7 +1129,7 @@ function drawMapScreen(ctx, state) {
   text(ctx, `${totalStars} / 54 STARS · ${state.save.totals.shards} SHARDS GATHERED · ${state.save.totals.doors} DOORS OPENED · BEST ENDLESS DEPTH ${state.save.totals.depth}`,
     1212, 666, 14, 'rgba(255,233,189,0.85)', 'right', 800, 1);
   ACHIEVEMENTS.forEach((ach, i) => {
-    const x = 68 + (i % 5) * 234, y = 694 + Math.floor(i / 5) * 38;
+    const x = 68 + (i % 5) * 234, y = 692 + Math.floor(i / 5) * 28;
     const got = state.save.achievements.includes(ach.id);
     text(ctx, got ? '★' : '☆', x, y, 18, got ? '#ffd34d' : 'rgba(255,255,255,0.35)');
     text(ctx, ach.name, x + 24, y - 7, 14.5, got ? '#ffffff' : 'rgba(255,255,255,0.55)', 'left', 800);
@@ -1078,10 +1178,12 @@ function drawComplete(ctx, state) {
     ['OIL REMAINING', `${Math.max(0, Math.ceil(state.oil))}`],
     ['EMBER CHAIN / FLARES', `x${state.bestCombo || 0} best · ${state.flaresUsed || 0} flares`],
     ['STAR WICKS', `${state.wicks || 0} / 3 — light widened`],
+    ['MOTHS / RELIC', `${state.moths || 0} / 3 · ${state.relicGot ? 'Sun Relic carried out' : 'relic left behind'}`],
+    ['PEAK DREAD', `${Math.round(state.dreadPeak || 0)} / 100`],
     ['SCORE', `${state.score}`],
   ];
   rows.forEach(([label, value], i) => {
-    const y = 274 + i * 27;
+    const y = 262 + i * 24;
     text(ctx, label, 380, y, 15, 'rgba(255,233,189,0.7)', 'left', 900, 2);
     text(ctx, value, 900, y, 20, '#ffffff', 'right', 900);
   });
@@ -1132,9 +1234,10 @@ function drawHowto(ctx, state) {
     ['HOLLOWS', 'Masked hunters pathfind through the maze. A touch costs a heart and spills oil. Lose all three and the dark keeps you.'],
     ['FLARE & EMBER CHAIN', 'Press F to burn 14 oil in a flare: it reveals a wide ring of corridors and stuns nearby Hollows. Shards gathered in quick succession chain for ever more score.'],
     ['TRAPS & PORTALS', 'Spike traps slow you and spill oil. Portal pairs fold the maze in half — for you and for Hollows.'],
+    ['MOTHS, RELIC & DREAD', 'Three ember moths orbit your lantern: wider light, slower oil burn. The Sun Relic is worth +600 but raises dread — and high dread quickens every Hollow. Flare and braziers calm it.'],
     ['STARS & GHOST', 'Beat par for stars; retry a maze and your previous run races beside you as a ghost.'],
   ];
-  let y = 200;
+  let y = 192;
   for (const [head, body] of lines) {
     text(ctx, head, 348, y, 15, '#ffcf7d', 'left', 900, 1);
     y = wrapText(ctx, body, 348, y + 22, 584, 19, 14.5, 'rgba(255,255,255,0.88)') + 34;
